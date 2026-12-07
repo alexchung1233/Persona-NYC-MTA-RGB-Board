@@ -43,7 +43,7 @@ try:
 
     # Add more display classes here to rotate them in as interludes.
     interludes = cycle([
-        SnowmanAnimDisplay(matrix),  # first, so it plays at startup; swap back to SoccerAnimDisplay after the holidays
+        SnowmanTwoAnimDisplay(matrix),  # first, so it plays at startup; swap back to SoccerAnimDisplay after the holidays
         KnicksDisplay(matrix),
         AteezDisplay(matrix),
     ])
