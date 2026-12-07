@@ -9,7 +9,7 @@ import screen
 WEDDING_DATE = datetime(2027, 4, 17)  # counts down to midnight, local time
 RINGS_PATH = "assets/wedding-rings.png"  # white ring outlines on black, cropped from ring-weddinga.jpg
 RINGS_HEIGHT = 26  # pixels
-RINGS_COLOR = (255, 190, 40)  # gold
+RINGS_COLOR = (190, 195, 205)  # silver
 LINE_THICKEN = 9  # px max-filter on the full-size art so outlines survive the downscale
 GAP = 5  # pixels between the rings and the text
 
@@ -17,7 +17,7 @@ DAYS_FONT_PATH = "fonts/7x13B.bdf"
 DAYS_COLOR = graphics.Color(255, 150, 190)  # blush pink
 DAYS_BASELINE = 13
 CLOCK_FONT_PATH = "fonts/6x10.bdf"
-CLOCK_COLOR = graphics.Color(255, 190, 40)  # gold, matching the rings
+CLOCK_COLOR = graphics.Color(255, 190, 40)  # gold
 CLOCK_BASELINE = 26
 REFRESH = 0.25  # seconds; fast enough that the seconds tick on time
 
@@ -74,7 +74,7 @@ class WeddingCountdownDisplay:
         screen.show(self.matrix)
 
     def run(self, duration=None):
-        """Gold rings beside a live countdown to the wedding.
+        """Silver rings beside a live countdown to the wedding.
 
         Runs forever if duration is None, otherwise stops once duration
         seconds have elapsed.
