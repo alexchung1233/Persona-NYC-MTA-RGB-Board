@@ -6,17 +6,22 @@ from datetime import datetime
 
 import mta_api_lib as api
 import route_constants
+import screen
 
 from .clock_display import ClockDisplay, load_theme
 from .weather_display import WeatherDisplay
+from .wedding_countdown_display import WeddingCountdownDisplay
 
 FONT_PATH = "fonts/helvetica-9.bdf"
 LOGO_SIZE = 9
-PAIR_SLEEP = 3  # seconds each pair of trains is shown
-CLOCK_DURATION = 3  # seconds the clock shows between groups of pairs
+DIRECTION_SLEEP = 3  # seconds each direction's trains are shown
+CLOCK_DURATION = 3  # seconds the clock shows after each direction
 WEATHER_DURATION = 3  # seconds the weather shows right after the clock
-PAIRS_PER_CLOCK = 1  # show the clock after each direction (Flushing, clock, Hudson Yards, clock)
-PAIRS = [("N", 0), ("S", 0)]
+COUNTDOWN_DURATION = 3  # seconds the wedding countdown shows right after the weather
+# Every cycle shows both: Flushing-bound (N), then Manhattan-bound (S).
+DIRECTIONS = ("N", "S")
+TRAINS_PER_DIRECTION = 2
+ROW_BASELINES = (10, 22)
 
 CORNER_TIME_FONT_PATH = "fonts/tom-thumb.bdf"  # tiny 4x6 font, below the second train row
 CORNER_TIME_MARGIN = 1  # pixels from the bottom-right corner
@@ -40,75 +45,73 @@ class MtaDisplay:
 
         self.clock = ClockDisplay(matrix)
         self.weather = WeatherDisplay(matrix)
+        self.countdown = WeddingCountdownDisplay(matrix)
 
-    def draw_direction(self, train_data, direction, pair):
-        self.matrix.Clear()
+    def draw_direction(self, train_data, direction):
+        """Draw up to TRAINS_PER_DIRECTION trains for one direction. A direction
+        with no upcoming trains still gets a screen, saying so."""
+        canvas = screen.back_buffer(self.matrix)
+        canvas.Clear()
         route_color = graphics.Color(*self.route_config["color"])
         white = graphics.Color(255, 255, 255)
 
         destination = self.route_config["uptown"] if direction == "N" else self.route_config["downtown"]
-        trains = train_data[direction]
+        trains = train_data.get(direction, [])[:TRAINS_PER_DIRECTION]
 
-        y1, y2 = 10, 22
-        i = pair * 2
-        labels = (i + 1, i + 2)
+        if trains:
+            for label, (y, train) in enumerate(zip(ROW_BASELINES, trains), start=1):
+                self._draw_row(canvas, y, label, f"{train['minutes']} min", destination, route_color, white)
+        else:
+            self._draw_row(canvas, ROW_BASELINES[0], 1, "none", destination, route_color, white)
 
-        self._draw_row(y1, labels[0], trains[i]["minutes"], destination, route_color, white)
-        self._draw_row(y2, labels[1], trains[i + 1]["minutes"], destination, route_color, white)
-        self._draw_corner_time()
+        self._draw_corner_time(canvas)
+        screen.show(self.matrix)
 
-    def _draw_corner_time(self):
+    def _draw_corner_time(self, canvas):
         """Small current time, e.g. "11:14 PM", in the bottom-right corner."""
         text = datetime.now().strftime("%-I:%M %p")
         width = sum(self.corner_font.CharacterWidth(ord(char)) for char in text)
         x = self.matrix.width - CORNER_TIME_MARGIN - width
         y = self.matrix.height - CORNER_TIME_MARGIN - (self.corner_font.height - self.corner_font.baseline)
-        graphics.DrawText(self.matrix, self.corner_font, x, y, self.corner_color, text)
+        graphics.DrawText(canvas, self.corner_font, x, y, self.corner_color, text)
 
-    def _draw_row(self, y, label, minutes, destination, route_color, white):
+    def _draw_row(self, canvas, y, label, when, destination, route_color, white):
         # Order: index, route logo, destination, time -- e.g. "1 (7) Hudson Yards  3 min"
-        x = graphics.DrawText(self.matrix, self.font, 0, y, white, f"{label} ")
+        x = graphics.DrawText(canvas, self.font, 0, y, white, f"{label} ")
 
-        self.matrix.SetImage(self.logo, x, y - LOGO_SIZE)
+        canvas.SetImage(self.logo, x, y - LOGO_SIZE)
         x += LOGO_SIZE + 2
 
-        x += graphics.DrawText(self.matrix, self.font, x, y, route_color, f"{destination} ")
-        graphics.DrawText(self.matrix, self.font, x, y, white, f" {minutes} min")
+        x += graphics.DrawText(canvas, self.font, x, y, route_color, f"{destination} ")
+        graphics.DrawText(canvas, self.font, x, y, white, when)
 
     def run(self, duration=None):
-        """Cycle through the N/S train pairs, refetching after each full cycle,
-        showing the clock and then the weather for a few seconds after every
-        PAIRS_PER_CLOCK pairs.
+        """Cycle Flushing-bound then Manhattan-bound trains, each followed by
+        the clock, the weather and the wedding countdown. Refetches trains
+        once per full cycle.
 
         Runs forever if duration is None, otherwise stops once duration
         seconds have elapsed (mid-cycle if need be).
         """
         deadline = time.monotonic() + duration if duration is not None else None
 
-        while deadline is None or time.monotonic() < deadline:
-            train_data = api.get_next_trains(num=2)
+        def time_up():
+            return deadline is not None and time.monotonic() >= deadline
 
-            # Only show pairs the fetched data actually has two trains for;
-            # off-peak/late-night service can return fewer than 2 per direction.
-            pairs = [(d, p) for d, p in PAIRS if len(train_data[d]) >= p * 2 + 2]
+        while not time_up():
+            train_data = api.get_next_trains(num=TRAINS_PER_DIRECTION)
 
-            if not pairs:
-                time.sleep(PAIR_SLEEP)
-                continue
+            for direction in DIRECTIONS:
+                if time_up():
+                    return
+                self.draw_direction(train_data, direction)
+                time.sleep(DIRECTION_SLEEP)
 
-            for chunk_start in range(0, len(pairs), PAIRS_PER_CLOCK):
-                chunk = pairs[chunk_start:chunk_start + PAIRS_PER_CLOCK]
-
-                for direction, pair in chunk:
-                    if deadline is not None and time.monotonic() >= deadline:
+                for display, seconds in (
+                    (self.clock, CLOCK_DURATION),
+                    (self.weather, WEATHER_DURATION),
+                    (self.countdown, COUNTDOWN_DURATION),
+                ):
+                    if time_up():
                         return
-                    self.draw_direction(train_data, direction, pair)
-                    time.sleep(PAIR_SLEEP)
-
-                if deadline is not None and time.monotonic() >= deadline:
-                    return
-                self.clock.run(duration=CLOCK_DURATION)
-
-                if deadline is not None and time.monotonic() >= deadline:
-                    return
-                self.weather.run(duration=WEATHER_DURATION)
+                    display.run(duration=seconds)

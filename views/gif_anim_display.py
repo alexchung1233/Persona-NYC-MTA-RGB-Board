@@ -2,6 +2,8 @@ from PIL import Image, ImageSequence
 
 import time
 
+import screen
+
 SOCCER_GIF = "assets/soccer_nerd_dribble.gif"
 SNOWMAN_GIF = "assets/snowman.gif"
 SNOWMAN2_GIF = "assets/snowman-2.webp"
@@ -16,8 +18,6 @@ class GifAnimDisplay:
         self.frames = self._load_frames(gif_path, matrix.width, matrix.height, fill_sides)
         # Seconds for one full pass through the animation.
         self.loop_seconds = sum(frame_duration for _, frame_duration in self.frames)
-        # Created once: the library never frees canvases.
-        self.canvas = matrix.CreateFrameCanvas()
 
     @staticmethod
     def _side_colors(frame):
@@ -88,8 +88,8 @@ class GifAnimDisplay:
                 if deadline is not None and time.monotonic() >= deadline:
                     return
 
-                self.canvas.SetImage(frame, 0, 0)
-                self.canvas = self.matrix.SwapOnVSync(self.canvas)
+                screen.back_buffer(self.matrix).SetImage(frame, 0, 0)
+                screen.show(self.matrix)
                 time.sleep(frame_duration)
 
 

@@ -2,6 +2,8 @@ from PIL import Image
 
 import time
 
+import screen
+
 EMBLEM_PATH = "assets/ateez-logo-2.png"
 WORDMARK_PATH = "assets/Ateez-Logo-2018.png"
 SCROLL_SPEED = 0.03  # seconds between frames; lower is faster
@@ -48,16 +50,16 @@ class AteezDisplay:
         """
         deadline = time.monotonic() + duration if duration is not None else None
 
-        canvas = self.matrix.CreateFrameCanvas()
         x = -self.group_width
 
         while deadline is None or time.monotonic() < deadline:
             x += 1
-            if x > canvas.width:
+            if x > self.matrix.width:
                 x = -self.group_width
 
+            canvas = screen.back_buffer(self.matrix)
             canvas.Clear()
             canvas.SetImage(self.group, x, 0)
 
-            canvas = self.matrix.SwapOnVSync(canvas)
+            screen.show(self.matrix)
             time.sleep(SCROLL_SPEED)

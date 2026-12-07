@@ -3,6 +3,8 @@ from PIL import Image
 
 import time
 
+import screen
+
 import weather_api_lib as api
 
 # Hand-drawn X11 pixel fonts: crisper on the LEDs than scaled TrueType fonts.
@@ -70,15 +72,17 @@ class WeatherDisplay:
         total_width = icon.width + ICON_GAP + current_width + COLUMN_GAP + column_width
         x = max(0, (self.matrix.width - total_width) // 2)
 
-        self.matrix.Clear()
-        self.matrix.SetImage(icon, x, (self.matrix.height - icon.height) // 2)
+        canvas = screen.back_buffer(self.matrix)
+        canvas.Clear()
+        canvas.SetImage(icon, x, (self.matrix.height - icon.height) // 2)
         x += icon.width + ICON_GAP
 
-        x += graphics.DrawText(self.matrix, self.big_font, x, BIG_BASELINE, temp_color(weather["current"]), current)
+        x += graphics.DrawText(canvas, self.big_font, x, BIG_BASELINE, temp_color(weather["current"]), current)
         x += COLUMN_GAP
 
-        graphics.DrawText(self.matrix, self.small_font, x, HIGH_BASELINE, HIGH_COLOR, high)
-        graphics.DrawText(self.matrix, self.small_font, x, LOW_BASELINE, LOW_COLOR, low)
+        graphics.DrawText(canvas, self.small_font, x, HIGH_BASELINE, HIGH_COLOR, high)
+        graphics.DrawText(canvas, self.small_font, x, LOW_BASELINE, LOW_COLOR, low)
+        screen.show(self.matrix)
 
     def run(self, duration=None):
         """Show the current NYC weather icon and temps.

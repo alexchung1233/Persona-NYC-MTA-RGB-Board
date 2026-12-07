@@ -5,8 +5,7 @@ import json
 import time
 from datetime import datetime
 
-import weather_api_lib as weather_api
-from .weather_display import temp_color
+import screen
 
 # Seasonal looks for the clock (logo, font, colors) live in clock_themes.json.
 # Change its "active" key to switch themes, e.g. "knicks" or "christmas".
@@ -23,9 +22,6 @@ def load_theme(name=None):
 LOGO_GAP = 4  # pixels between the logo and the time
 REFRESH = 1  # seconds between redraws when the logo isn't animated
 DEFAULT_FRAME_DURATION = 0.1  # seconds; fallback for gif frames with no/zero duration
-
-TEMP_FONT_PATH = "fonts/tom-thumb.bdf"  # tiny 4x6 font for the corner temp
-TEMP_MARGIN = 1  # pixels from the bottom-right corner
 
 # The colon is hand-drawn as two dots (the Knicks font has no colon glyph).
 COLON_DOT_SIZE = 2
@@ -101,27 +97,9 @@ class ClockDisplay:
         self.colon_top = self.text_y - ink_top + round((ink_top - ink_bottom) * 0.28)
         self.colon_bottom = self.text_y - ink_top + round((ink_top - ink_bottom) * 0.72) - COLON_DOT_SIZE + 1
 
-        self.temp_font = graphics.Font()
-        self.temp_font.LoadFont(TEMP_FONT_PATH)
 
-        # Off-screen buffer for flicker-free redraws. Created once: the library
-        # never frees canvases, and the clock runs every few seconds.
-        self.canvas = matrix.CreateFrameCanvas()
-
-    def _text_width(self, text, font=None):
-        font = font or self.font
-        return sum(font.CharacterWidth(ord(char)) for char in text)
-
-    def _draw_temp(self, canvas):
-        """Tiny color-coded current temp in the bottom-right corner, if known."""
-        weather = weather_api.get_weather()
-        if weather is None:
-            return
-
-        text = f"{weather['current']}°"
-        x = self.matrix.width - TEMP_MARGIN - self._text_width(text, self.temp_font)
-        y = self.matrix.height - TEMP_MARGIN - (self.temp_font.height - self.temp_font.baseline)
-        graphics.DrawText(canvas, self.temp_font, x, y, temp_color(weather["current"]), text)
+    def _text_width(self, text):
+        return sum(self.font.CharacterWidth(ord(char)) for char in text)
 
     def _draw_colon(self, canvas, x, color):
         for dy in range(COLON_DOT_SIZE):
@@ -149,7 +127,6 @@ class ClockDisplay:
         x += self._draw_colon(canvas, x, self.colors["colon"])
         x += graphics.DrawText(canvas, self.font, x, self.text_y, self.colors["minute"], minute)
         graphics.DrawText(canvas, self.font, x, self.text_y, self.colors["am_pm"], am_pm)
-        self._draw_temp(canvas)
 
     def run(self, duration=None):
         """Show the (animated) logo and current time, centered on the panel.
@@ -163,8 +140,8 @@ class ClockDisplay:
 
         while deadline is None or time.monotonic() < deadline:
             logo, frame_duration = self.logo_frames[frame_index]
-            self._draw(self.canvas, logo)
-            self.canvas = self.matrix.SwapOnVSync(self.canvas)
+            self._draw(screen.back_buffer(self.matrix), logo)
+            screen.show(self.matrix)
 
             frame_index = (frame_index + 1) % len(self.logo_frames)
             time.sleep(frame_duration if animated else REFRESH)

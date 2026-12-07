@@ -3,6 +3,8 @@ from PIL import Image
 
 import time
 
+import screen
+
 LOGO_PATH = "assets/knicks-logo.png"
 FONT_PATH = "fonts/nba-knicks-16.bdf"
 SCROLL_SPEED = 0.03  # seconds between frames; lower is faster
@@ -49,14 +51,14 @@ class KnicksDisplay:
         """
         deadline = time.monotonic() + duration if duration is not None else None
 
-        canvas = self.matrix.CreateFrameCanvas()
         x_group = -self.group_width
 
         while deadline is None or time.monotonic() < deadline:
             x_group += 1
-            if x_group > canvas.width:
+            if x_group > self.matrix.width:
                 x_group = -self.group_width
 
+            canvas = screen.back_buffer(self.matrix)
             canvas.Clear()
             canvas.SetImage(self.logo, x_group, self.logo_y)
 
@@ -64,5 +66,5 @@ class KnicksDisplay:
             for word, color in WORDS:
                 x += graphics.DrawText(canvas, self.font, x, self.text_y, color, word)
 
-            canvas = self.matrix.SwapOnVSync(canvas)
+            screen.show(self.matrix)
             time.sleep(SCROLL_SPEED)
