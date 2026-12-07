@@ -1,33 +1,24 @@
 from rgbmatrix import graphics
 from PIL import Image, ImageSequence
 
+import json
 import time
 from datetime import datetime
 
 import weather_api_lib as weather_api
 from .weather_display import temp_color
 
-# Seasonal looks for the clock. Switch THEME to change the logo, font and colors.
-THEMES = {
-    "knicks": {
-        "logo": "assets/knicks-logo.png",
-        "font": "fonts/nba-knicks-16.bdf",
-        "hour": (245, 132, 38),
-        "colon": (245, 132, 38),
-        "minute": (245, 132, 38),
-        "am_pm": (245, 132, 38),
-    },
-    "christmas": {
-        "logo": "assets/santa.gif",
-        "logo_scale": 0.1,  # santa.gif is pixel art drawn on a 10x10 grid
-        "font": "fonts/emilys-candy-18.bdf",
-        "hour": (220, 20, 30),     # Santa red
-        "colon": (255, 255, 255),  # snow white
-        "minute": (20, 170, 60),   # tree green
-        "am_pm": (255, 190, 40),   # star gold
-    },
-}
-THEME = THEMES["christmas"]
+# Seasonal looks for the clock (logo, font, colors) live in clock_themes.json.
+# Change its "active" key to switch themes, e.g. "knicks" or "christmas".
+# Optional "logo_scale" resizes the logo by an exact factor (crisp pixel art)
+# instead of fitting it to the panel height.
+THEMES_PATH = "clock_themes.json"
+
+
+def load_theme(name=None):
+    with open(THEMES_PATH) as f:
+        config = json.load(f)
+    return config["themes"][name or config["active"]]
 
 LOGO_GAP = 4  # pixels between the logo and the time
 REFRESH = 1  # seconds between redraws when the logo isn't animated
@@ -92,8 +83,9 @@ def _load_logo_frames(path, height, scale=None):
 
 
 class ClockDisplay:
-    def __init__(self, matrix, theme=THEME):
+    def __init__(self, matrix, theme=None):
         self.matrix = matrix
+        theme = theme or load_theme()
         self.colors = {key: graphics.Color(*theme[key]) for key in ("hour", "colon", "minute", "am_pm")}
 
         self.font = graphics.Font()

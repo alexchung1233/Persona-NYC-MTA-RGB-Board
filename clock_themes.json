@@ -1,0 +1,22 @@
+{
+  "active": "christmas",
+  "themes": {
+    "knicks": {
+      "logo": "assets/knicks-logo.png",
+      "font": "fonts/nba-knicks-16.bdf",
+      "hour": [245, 132, 38],
+      "colon": [245, 132, 38],
+      "minute": [245, 132, 38],
+      "am_pm": [245, 132, 38]
+    },
+    "christmas": {
+      "logo": "assets/santa.gif",
+      "logo_scale": 0.1,
+      "font": "fonts/emilys-candy-18.bdf",
+      "hour": [220, 20, 30],
+      "colon": [255, 255, 255],
+      "minute": [20, 170, 60],
+      "am_pm": [255, 190, 40]
+    }
+  }
+}
